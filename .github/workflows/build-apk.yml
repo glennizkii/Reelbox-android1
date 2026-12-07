@@ -2,7 +2,7 @@ YAML
 
 name: Build ReelBox APK
 
-on:
+'on':
   workflow_dispatch:
 
 jobs:
@@ -64,11 +64,9 @@ jobs:
           plugins {
               id 'com.android.application'
           }
-
           android {
               namespace 'com.reelbox.app'
               compileSdk 35
-
               defaultConfig {
                   applicationId 'com.reelbox.app'
                   minSdk 23
@@ -76,7 +74,6 @@ jobs:
                   versionCode 1
                   versionName '1.0'
               }
-
               compileOptions {
                   sourceCompatibility JavaVersion.VERSION_17
                   targetCompatibility JavaVersion.VERSION_17
@@ -90,7 +87,6 @@ jobs:
               <application
                   android:theme="@style/AppTheme"
                   android:label="ReelBox"
-                  android:icon="@android:drawable/sym_def_app_icon"
                   android:usesCleartextTraffic="false">
                   <activity
                       android:name=".MainActivity"
@@ -108,9 +104,7 @@ jobs:
           cat > app/src/main/res/values/styles.xml <<'EOF'
           <resources>
               <style name="AppTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
-                  <item name="android:fontFamily">sans</item>
                   <item name="android:colorAccent">#E50914</item>
-                  <item name="android:windowLightStatusBar">false</item>
                   <item name="android:statusBarColor">#111111</item>
                   <item name="android:navigationBarColor">#111111</item>
               </style>
@@ -122,116 +116,35 @@ jobs:
 
           import android.app.Activity;
           import android.os.Bundle;
-          import android.view.View;
-          import android.view.ViewGroup;
           import android.webkit.WebView;
           import android.webkit.WebViewClient;
-          import android.webkit.WebChromeClient;
           import android.webkit.WebSettings;
-          import android.widget.FrameLayout;
 
           public class MainActivity extends Activity {
-
-              private WebView webView;
-              private FrameLayout root;
-              private View fullscreenView;
-              private WebChromeClient.CustomViewCallback fullscreenCallback;
+              WebView webView;
 
               @Override
               protected void onCreate(Bundle savedInstanceState) {
                   super.onCreate(savedInstanceState);
-
-                  root = new FrameLayout(this);
                   webView = new WebView(this);
-
-                  root.addView(webView, new FrameLayout.LayoutParams(
-                      ViewGroup.LayoutParams.MATCH_PARENT,
-                      ViewGroup.LayoutParams.MATCH_PARENT
-                  ));
-
-                  setContentView(root);
+                  setContentView(webView);
 
                   WebSettings settings = webView.getSettings();
                   settings.setJavaScriptEnabled(true);
                   settings.setDomStorageEnabled(true);
                   settings.setMediaPlaybackRequiresUserGesture(false);
-                  settings.setLoadWithOverviewMode(true);
-                  settings.setUseWideViewPort(true);
 
                   webView.setWebViewClient(new WebViewClient());
-
-                  webView.setWebChromeClient(new WebChromeClient() {
-                      @Override
-                      public void onShowCustomView(View view,
-                          CustomViewCallback callback) {
-                          if (fullscreenView != null) {
-                              callback.onCustomViewHidden();
-                              return;
-                          }
-
-                          fullscreenView = view;
-                          fullscreenCallback = callback;
-                          webView.setVisibility(View.GONE);
-                          root.addView(fullscreenView,
-                              new FrameLayout.LayoutParams(
-                                  ViewGroup.LayoutParams.MATCH_PARENT,
-                                  ViewGroup.LayoutParams.MATCH_PARENT
-                              ));
-
-                          getWindow().getDecorView().setSystemUiVisibility(
-                              5894 | 1024 | 512
-                          );
-                      }
-
-                      @Override
-                      public void onHideCustomView() {
-                          hideFullscreen();
-                      }
-                  });
-
-                  if (savedInstanceState == null) {
-                      webView.loadUrl("https://reelbox.cloud/");
-                  } else {
-                      webView.restoreState(savedInstanceState);
-                  }
-              }
-
-              private void hideFullscreen() {
-                  if (fullscreenView == null) return;
-
-                  root.removeView(fullscreenView);
-                  fullscreenView = null;
-                  webView.setVisibility(View.VISIBLE);
-
-                  getWindow().getDecorView().setSystemUiVisibility(0);
-
-                  if (fullscreenCallback != null) {
-                      fullscreenCallback.onCustomViewHidden();
-                      fullscreenCallback = null;
-                  }
+                  webView.loadUrl("https://reelbox.cloud/");
               }
 
               @Override
               public void onBackPressed() {
-                  if (fullscreenView != null) {
-                      hideFullscreen();
-                  } else if (webView.canGoBack()) {
+                  if (webView.canGoBack()) {
                       webView.goBack();
                   } else {
                       super.onBackPressed();
                   }
-              }
-
-              @Override
-              protected void onSaveInstanceState(Bundle outState) {
-                  webView.saveState(outState);
-                  super.onSaveInstanceState(outState);
-              }
-
-              @Override
-              protected void onDestroy() {
-                  if (webView != null) webView.destroy();
-                  super.onDestroy();
               }
           }
           EOF
