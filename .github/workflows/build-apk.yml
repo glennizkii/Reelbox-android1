@@ -1,4 +1,3 @@
-YAML
 
 name: Build ReelBox APK
 
@@ -10,7 +9,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout
+      - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Setup Java
@@ -19,54 +18,56 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
-
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Install SDK
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Install Android packages
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
 
-      - name: Create Android project
+      - name: Create project folders
         run: |
           mkdir -p app/src/main/java/com/reelbox/app
           mkdir -p app/src/main/res/values
 
-          cat > settings.gradle <<'EOF'
-          pluginManagement {
-              repositories {
-                  google()
-                  mavenCentral()
-                  gradlePluginPortal()
-              }
-          }
-          dependencyResolutionManagement {
-              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
-              repositories {
-                  google()
-                  mavenCentral()
-              }
-          }
-          rootProject.name = "ReelBox"
-          include ':app'
-          EOF
+      - name: Create Gradle settings
+        run: |
+          printf '%s\n' \
+          'pluginManagement {' \
+          '    repositories {' \
+          '        google()' \
+          '        mavenCentral()' \
+          '        gradlePluginPortal()' \
+          '    }' \
+          '}' \
+          'dependencyResolutionManagement {' \
+          '    repositories {' \
+          '        google()' \
+          '        mavenCentral()' \
+          '    }' \
+          '}' \
+          "rootProject.name = 'ReelBox'" \
+          "include ':app'" > settings.gradle
 
-          cat > build.gradle <<'EOF'
-          plugins {
-              id 'com.android.application' version '8.7.3' apply false
-          }
-          EOF
+      - name: Create root Gradle file
+        run: |
+          printf '%s\n' \
+          "plugins {" \
+          "    id 'com.android.application' version '8.7.3' apply false" \
+          "}" > build.gradle
 
+      - name: Create app Gradle file
+        run: |
           cat > app/build.gradle <<'EOF'
           plugins {
               id 'com.android.application'
           }
+
           android {
               namespace 'com.reelbox.app'
               compileSdk 35
+
               defaultConfig {
                   applicationId 'com.reelbox.app'
                   minSdk 23
@@ -74,6 +75,7 @@ jobs:
                   versionCode 1
                   versionName '1.0'
               }
+
               compileOptions {
                   sourceCompatibility JavaVersion.VERSION_17
                   targetCompatibility JavaVersion.VERSION_17
@@ -81,17 +83,17 @@ jobs:
           }
           EOF
 
+      - name: Create Android manifest
+        run: |
           cat > app/src/main/AndroidManifest.xml <<'EOF'
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
               <uses-permission android:name="android.permission.INTERNET"/>
               <application
                   android:theme="@style/AppTheme"
-                  android:label="ReelBox"
-                  android:usesCleartextTraffic="false">
+                  android:label="ReelBox">
                   <activity
                       android:name=".MainActivity"
-                      android:exported="true"
-                      android:configChanges="orientation|screenSize|keyboardHidden">
+                      android:exported="true">
                       <intent-filter>
                           <action android:name="android.intent.action.MAIN"/>
                           <category android:name="android.intent.category.LAUNCHER"/>
@@ -101,16 +103,19 @@ jobs:
           </manifest>
           EOF
 
+      - name: Create app theme
+        run: |
           cat > app/src/main/res/values/styles.xml <<'EOF'
           <resources>
               <style name="AppTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
-                  <item name="android:colorAccent">#E50914</item>
                   <item name="android:statusBarColor">#111111</item>
                   <item name="android:navigationBarColor">#111111</item>
               </style>
           </resources>
           EOF
 
+      - name: Create MainActivity
+        run: |
           cat > app/src/main/java/com/reelbox/app/MainActivity.java <<'EOF'
           package com.reelbox.app;
 
@@ -121,11 +126,12 @@ jobs:
           import android.webkit.WebSettings;
 
           public class MainActivity extends Activity {
-              WebView webView;
+              private WebView webView;
 
               @Override
               protected void onCreate(Bundle savedInstanceState) {
                   super.onCreate(savedInstanceState);
+
                   webView = new WebView(this);
                   setContentView(webView);
 
@@ -150,9 +156,12 @@ jobs:
           EOF
 
       - name: Build APK
-        run: gradle assembleDebug
+        run: |
+          gradle wrapper --gradle-version 8.9
+          chmod +x gradlew
+          ./gradlew assembleDebug
 
-      - name: Upload APK
+      - name: Upload ReelBox APK
         uses: actions/upload-artifact@v4
         with:
           name: ReelBox-APK
